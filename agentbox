@@ -1,0 +1,44 @@
+#!/bin/bash
+PROJECT_DIR=${1:-.}
+shift
+
+source "${PROJECT_DIR}/.agentbox" || true
+
+IMAGE=${1:-$IMAGE}
+shift
+
+AGENT_HOME=${1:-$AGENT_HOME}
+shift
+
+function print_usage()
+{
+  echo "usage: $0 PROJECT_DIR [IMAGE] [AGENT_HOME] [-- COMMAND...]"
+}
+
+if [ -z "$IMAGE" ]; then
+  echo "ERROR: no podman image specified" > /dev/stderr
+  print_usage
+  exit 1
+fi
+
+if [ -z "$AGENT_HOME" ]; then
+  echo "ERROR: no agent home specified" > /dev/stderr
+  print_usage
+  exit 1
+fi
+
+mkdir -p "$AGENT_HOME"
+
+exec podman run \
+  --cap-drop all \
+  --security-opt no-new-privileges \
+  --userns=keep-id \
+  --passwd-entry "$USER:*:$(id -u):$(id -g):$USER:/home/$USER:/bin/bash" \
+  -v $(readlink -f $AGENT_HOME):$HOME \
+  -v $(readlink -f $PROJECT_DIR):/workspace \
+  -w /workspace \
+  -t \
+  -i \
+  --rm \
+  "$IMAGE" \
+  /bin/bash
